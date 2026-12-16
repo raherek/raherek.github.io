@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MTU Mungle | Huskies XC & Track & Field Wordle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --mtu-gold: #FFCD00;
+            --mtu-gold-dark: #D9AD00;
+            --mtu-black: #0B0B0C;
+            --mtu-charcoal: #161619;
+            --mtu-card: #1E1E22;
+            --tile-green: #16a34a;
+            --tile-yellow: #ca8a04;
+            --tile-gray: #333338;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--mtu-black);
+            color: #F4F4F5;
+            overflow-x: hidden;
+        }
+
+        /* Tile Flip Animation */
+        @keyframes flipReveal {
+            0% {
+                transform: rotateX(0deg) scale(0.95);
+                opacity: 0.4;
+            }
+            50% {
+                transform: rotateX(90deg) scale(1);
+            }
+            100% {
+                transform: rotateX(0deg) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .tile-animate {
+            animation: flipReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            backface-visibility: hidden;
+        }
+
+        .delay-0 { animation-delay: 0ms; }
+        .delay-1 { animation-delay: 90ms; }
+        .delay-2 { animation-delay: 180ms; }
+        .delay-3 { animation-delay: 270ms; }
+        .delay-4 { animation-delay: 360ms; }
+        .delay-5 { animation-delay: 450ms; }
+        .delay-6 { animation-delay: 540ms; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #141416;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3F3F46;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--mtu-gold);
+        }
+
+        /* Subtle Husky Paw / Track Stripe Background */
+        .track-pattern {
+            background-image: radial-gradient(rgba(255, 205, 0, 0.06) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .mtu-glow {
+            box-shadow: 0 0 25px rgba(255, 205, 0, 0.14);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col track-pattern selection:bg-[#FFCD00] selection:text-black">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="border-b border-zinc-800 bg-[#0F0F12]/95 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand / Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-[#FFCD00] text-black flex items-center justify-center font-black text-xl shadow-md select-none">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C9.5 2 7.5 4.2 7.5 6.8C7.5 8.7 8.6 10.3 10.2 11L6.5 18.5C6.1 19.3 6.7 20.2 7.6 20.2H16.4C17.3 20.2 17.9 19.3 17.5 18.5L13.8 11C15.4 10.3 16.5 8.7 16.5 6.8C16.5 4.2 14.5 2 12 2ZM4.5 8.5C3.1 8.5 2 9.8 2 11.4C2 13 3.1 14.3 4.5 14.3C5.9 14.3 7 13 7 11.4C7 9.8 5.9 8.5 4.5 8.5ZM19.5 8.5C18.1 8.5 17 9.8 17 11.4C17 13 18.1 14.3 19.5 14.3C20.9 14.3 22 13 22 11.4C22 9.8 20.9 8.5 19.5 8.5Z"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-black tracking-tight text-white">
+                            MTU <span class="text-[#FFCD00]">MUNGLE</span>
+                        </h1>
+                        <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#FFCD00]/15 text-[#FFCD00] border border-[#FFCD00]/30">
+                            Huskies XC & T&F
+                        </span>
+                    </div>
+                    <p class="text-xs text-zinc-400">Houghton, MI • One Mystery Husky Per Day</p>
+                </div>
+            </div>
+
+            <!-- Mode Switcher & Action Buttons -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Account Button -->
+                <button id="btn-account" onclick="openAccountModal()" title="Account" class="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-zinc-200 transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4 text-[#FFCD00]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                    </svg>
+                    <span id="account-btn-label">Sign In</span>
+                </button>
+
+                <!-- Distance Unit Toggle -->
+                <button id="btn-unit-toggle" onclick="toggleDistanceUnit()" title="Toggle Miles / Kilometers" class="px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-bold text-[#FFCD00] transition">
+                    MI
+                </button>
+
+                <!-- Stats Button -->
+                <button onclick="openModal('stats-modal')" title="Statistics" class="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 transition">
+                    <svg class="w-4 h-4 text-[#FFCD00]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                </button>
+
+                <!-- Help Button -->
+                <button onclick="openModal('help-modal')" title="How to Play" class="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 transition">
+                    <svg class="w-4 h-4 text-[#FFCD00]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 flex flex-col items-center">
+
+        <!-- Status & Search Bar Card -->
+        <div class="w-full max-w-2xl bg-[#16161A] border border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-xl mtu-glow mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <span id="mode-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FFCD00] text-black">
+                        DAILY CHALLENGE
+                    </span>
+                    <span id="guess-counter" class="text-xs sm:text-sm font-semibold text-zinc-300">
+                        Guess <span class="text-[#FFCD00] font-bold">0</span> / 8
+                    </span>
+                </div>
+
+                <!-- Gender Filter Pills -->
+                <div class="flex items-center gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800" id="gender-filter-group">
+                    <button type="button" onclick="setGenderFilter('All')" data-gender="All" class="gender-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#FFCD00] text-black transition">
+                        All
+                    </button>
+                    <button type="button" onclick="setGenderFilter('Female')" data-gender="Female" class="gender-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">
+                        Women's
+                    </button>
+                    <button type="button" onclick="setGenderFilter('Male')" data-gender="Male" class="gender-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">
+                        Men's
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Autocomplete Input -->
+            <div class="relative" id="search-wrapper">
+                <div class="relative flex items-center">
+                    <svg class="w-5 h-5 text-zinc-400 absolute left-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input
+                        type="text"
+                        id="athlete-search-input"
+                        autocomplete="off"
+                        placeholder="Type an MTU XC / Track athlete's name..."
+                        class="w-full pl-11 pr-24 py-3.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-[#FFCD00] focus:ring-2 focus:ring-[#FFCD00]/25 disabled:opacity-50 disabled:cursor-not-allowed text-white placeholder-zinc-500 text-sm sm:text-base outline-none transition"
+                    />
+                    <button
+                        id="btn-submit-guess"
+                        onclick="submitTopMatch()"
+                        class="absolute right-2 px-3.5 py-2 rounded-lg bg-[#FFCD00] hover:bg-[#e6b800] disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs sm:text-sm transition"
+                    >
+                        Guess
+                    </button>
+                </div>
+
+                <!-- Autocomplete Dropdown -->
+                <div id="autocomplete-dropdown" class="hidden absolute left-0 right-0 mt-2 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl max-h-64 overflow-y-auto z-40 divide-y divide-zinc-800/80">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Quick Legend Bar -->
+            <div class="mt-3.5 pt-3 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+                <div class="flex items-center gap-3">
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-green-600 inline-block"></span> Exact</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-yellow-600 inline-block"></span> Close (Hover headers for details)</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-zinc-700 inline-block"></span> Miss</span>
+                </div>
+                <div class="text-zinc-400">
+                    Arrows (<span class="text-[#FFCD00] font-bold">↑ ↓ ↗</span>) point toward target
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Banner (Shown when won or lost; locks game for the rest of the day) -->
+        <div id="game-over-banner" class="hidden w-full max-w-2xl mb-6 rounded-2xl p-5 border transition-all">
+            <!-- Dynamically populated -->
+        </div>
+
+        <!-- Guesses Board (Responsive Horizontal Scroll on small screens, full grid on desktop) -->
+        <div class="w-full overflow-x-auto pb-4 pt-2">
+            <div class="min-w-[820px] max-w-6xl mx-auto">
+                <!-- Column Headers with Hover Tooltips -->
+                <div class="grid grid-cols-7 gap-2 mb-2 px-1 text-center">
+                    <!-- 1. Athlete Name -->
+                    <div class="relative group cursor-help bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-[#FFCD00]/50 rounded-xl py-2.5 px-2 text-xs font-extrabold uppercase tracking-wider text-[#FFCD00] transition">
+                        <span class="underline decoration-dotted decoration-zinc-600 underline-offset-4">Athlete Name</span>
+                        <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full left-0 mt-2 w-56 p-3 rounded-xl bg-zinc-950 border border-zinc-700 shadow-2xl text-left normal-case font-normal tracking-normal z-50">
+                            <div class="font-bold text-[#FFCD00] text-xs mb-1">Athlete Name</div>
+                            <p class="text-[11px] text-zinc-300 leading-snug"><span class="text-green-400 font-semibold">Green:</span> Exact mystery Husky.<br><span class="text-zinc-400 font-semibold">Gray:</span> Different athlete.</p>
+                        </div>
+                    </div>
+
+                    <!-- 2. Gender -->
+                    <div class="relative group cursor-help bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-[#FFCD00]/50 rounded-xl py-2.5 px-2 text-xs font-extrabold uppercase tracking-wider text-[#FFCD00] transition">
+                        <span class="underline decoration-dotted decoration-zinc-600 underline-offset-4">Gender</span>
+                        <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full left-1/2 -translate-x-1/2 mt-2 w-52 p-3 rounded-xl bg-zinc-950 border border-zinc-700 shadow-2xl text-left normal-case font-normal tracking-normal z-50">
+                            <div class="font-bold text-[#FFCD00] text-xs mb-1">Team Gender</div>
+                            <p class="text-[11px] text-zinc-300 leading-snug"><span class="text-green-400 font-semibold">Green:</span> Same roster (Men's or Women's).<br><span class="text-zinc-400 font-semibold">Gray:</span> Different roster.</p>
+                        </div>
+                    </div>
+
+                    <!-- 3. Hometown & Dist -->
+                    <div class="relative group cursor-help bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-[#FFCD00]/50 rounded-xl py-2.5 px-2 text-xs font-extrabold uppercase tracking-wider text-[#FFCD00] transition">
+                        <span class="underline decoration-dotted decoration-zinc-600 underline-offset-4">Hometown & Dist</span>
+                        <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full left-1/2 -translate-x-1/2 mt-2 w-64 p-3 rounded-xl bg-zinc-950 border border-zinc-700 shadow-2xl text-left normal-case font-normal tracking-normal z-50">
+                            <div class="font-bold text-[#FFCD00] text-xs mb-1">Hometown & Distance</div>
+                            <p class="text-[11px] text-zinc-300 leading-snug">
+                                <span class="text-green-400 font-semibold">Green:</span> Exact same hometown (0 mi).<br>
+                                <span class="text-yellow-400 font-semibold">Yellow:</span> Within 100 miles (161 km).<br>
+                                <span class="text-[#FFCD00] font-semibold">Compass Arrow:</span> Direction from guessed city to target city.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 4. XC PR -->
+                    <div class="relative group cursor-help bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-[#FFCD00]/50 rounded-xl py-2.5 px-2 text-xs font-extrabold uppercase tracking-wider text-[#FFCD00] transition">
+                        <span class="underline decoration-dotted decoration-zinc-600 underline-offset-4">XC PR</span>
+                        <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full left-1/2 -translate-x-1/2 mt-2 w-64 p-3 rounded-xl bg-zinc-950 border border-zinc-700 shadow-2xl text-left normal-case font-normal tracking-normal z-50">
+                            <div class="font-bold text-[#FFCD00] text-xs mb-1">XC Personal Record (6K / 8K)</div>
+                            <p class="text-[11px] text-zinc-300 leading-snug">
+                                <span class="text-green-400 font-semibold">Green:</span> Within 5 seconds (or both No PR).<br>
+                                <span class="text-yellow-400 font-semibold">Yellow:</span> Within 30 seconds.<br>
+                                <span class="text-[#FFCD00] font-bold">↓</span> Target is <strong>faster</strong> (lower time).<br>
+                                <span class="text-[#FFCD00] font-bold">↑</span> Target is <strong>slower</strong> (higher time).
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 5. Track Event Group -->
+                    <div class="relative group cursor-help bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-[#FFCD00]/50 rounded-xl py-2.5 px-2 text-xs font-extrabold uppercase tracking-wider text-[#FFCD00] transition">
+                        <span class="underline decoration-dotted decoration-zinc-600 underline-offset-4">Track Event Group</span>
+                        <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full left-1/2 -translate-x-1/2 mt-2 w-64 p-3 rounded-xl bg-zinc-950 border border-zinc-700 shadow-2xl text-left normal-case font-normal tracking-normal z-50">
+                            <div class="font-bold text-[#FFCD00] text-xs mb-1">Primary Track Event</div>
+                            <p class="text-[11px] text-zinc-300 leading-snug">
+                                <span class="text-green-400 font-semibold">Green:</span> Exact same primary event.<br>
+                                <span class="text-yellow-400 font-semibold">Yellow:</span> Adjacent/related event group (e.g., 1500 & 5k, or 5k & Steeple).
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 6. Year Joined -->
+                    <div class="relative group cursor-help bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-[#FFCD00]/50 rounded-xl py-2.5 px-2 text-xs font-extrabold uppercase tracking-wider text-[#FFCD00] transition">
+                        <span class="underline decoration-dotted decoration-zinc-600 underline-offset-4">Year Joined</span>
+                        <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full left-1/2 -translate-x-1/2 mt-2 w-60 p-3 rounded-xl bg-zinc-950 border border-zinc-700 shadow-2xl text-left normal-case font-normal tracking-normal z-50">
+                            <div class="font-bold text-[#FFCD00] text-xs mb-1">Year Joined MTU</div>
+                            <p class="text-[11px] text-zinc-300 leading-snug">
+                                <span class="text-green-400 font-semibold">Green:</span> Exact same year.<br>
+                                <span class="text-yellow-400 font-semibold">Yellow:</span> Within ±1 year.<br>
+                                <span class="text-[#FFCD00] font-bold">↑</span> Joined <strong>later</strong> (more recent year).<br>
+                                <span class="text-[#FFCD00] font-bold">↓</span> Joined <strong>earlier</strong> (older class).
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 7. Relationship -->
+                    <div class="relative group cursor-help bg-zinc-900/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-[#FFCD00]/50 rounded-xl py-2.5 px-2 text-xs font-extrabold uppercase tracking-wider text-[#FFCD00] transition">
+                        <span class="underline decoration-dotted decoration-zinc-600 underline-offset-4">Relationship</span>
+                        <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full right-0 mt-2 w-64 p-3 rounded-xl bg-zinc-950 border border-zinc-700 shadow-2xl text-left normal-case font-normal tracking-normal z-50">
+                            <div class="font-bold text-[#FFCD00] text-xs mb-1">Relationship Status</div>
+                            <p class="text-[11px] text-zinc-300 leading-snug">
+                                <span class="text-green-400 font-semibold">Green:</span> Exact status match.<br>
+                                <span class="text-yellow-400 font-semibold">Yellow:</span> Both in a relationship (Teamcest, Dating, Engaged, or Married), but different tiers.<br>
+                                <span class="text-zinc-400 font-semibold">Gray:</span> Single vs. Taken.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Guess Rows Container -->
+                <div id="guesses-grid" class="flex flex-col gap-2.5">
+                    <!-- Empty State Placeholder -->
+                    <div id="empty-state-prompt" class="border-2 border-dashed border-zinc-800 rounded-2xl py-12 px-4 text-center text-zinc-500">
+                        <p class="text-sm sm:text-base font-medium text-zinc-400 mb-1">No guesses yet!</p>
+                        <p class="text-xs">Search for a Michigan Tech Cross Country or Track & Field athlete above to start narrowing down the mystery Husky.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-zinc-900 py-4 px-4 text-center text-xs text-zinc-500">
+        Michigan Tech Huskies XC & Track & Field Fan Game • Resets Daily at Midnight
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: HOW TO PLAY                                                  -->
+    <!-- ===================================================================== -->
+    <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#18181B] border border-zinc-700 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+                <h2 class="text-lg font-black text-white flex items-center gap-2">
+                    <span class="text-[#FFCD00]">HOW TO PLAY</span> MTU MUNGLE
+                </h2>
+                <button onclick="closeModal('help-modal')" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white">✕</button>
+            </div>
+
+            <div class="space-y-3 text-sm text-zinc-300 leading-relaxed">
+                <p>Guess the mystery <strong class="text-white">Michigan Tech XC / Track & Field</strong> athlete in <strong class="text-[#FFCD00]">8 guesses</strong> or fewer. One new puzzle unlocks every day at midnight, and no athlete repeats within 30 days.</p>
+
+                <div class="bg-zinc-900/90 p-3.5 rounded-xl border border-zinc-800 space-y-2 text-xs">
+                    <p class="font-bold text-[#FFCD00] uppercase tracking-wider">Category Clues Explained:</p>
+                    <ul class="space-y-2">
+                        <li><strong class="text-white">Name & Gender:</strong> <span class="text-green-400 font-semibold">Green</span> if exact match, <span class="text-zinc-400 font-semibold">Gray</span> otherwise.</li>
+                        <li><strong class="text-white">Hometown & Distance:</strong> Shows the exact distance (via Haversine formula) and compass direction (<span class="text-[#FFCD00] font-bold">N, NE, E, SE, S, SW, W, NW</span>) from your guessed athlete's hometown to the mystery athlete's hometown. <span class="text-green-400 font-semibold">Green</span> = Same city (0 mi), <span class="text-yellow-400 font-semibold">Yellow</span> = Within 100 miles.</li>
+                        <li><strong class="text-white">XC PR:</strong> Compares Cross Country Personal Records. <span class="text-green-400 font-semibold">Green</span> = Within 5 seconds, <span class="text-yellow-400 font-semibold">Yellow</span> = Within 30 seconds. <strong class="text-[#FFCD00]">↓</strong> means the mystery athlete's PR time is <em>faster</em> (lower number); <strong class="text-[#FFCD00]">↑</strong> means <em>slower</em> (higher number).</li>
+                        <li><strong class="text-white">Track Event Group:</strong> <span class="text-green-400 font-semibold">Green</span> = Exact group, <span class="text-yellow-400 font-semibold">Yellow</span> = Related discipline (e.g., Distance & Mid-Distance, Sprints & Hurdles, Jumps & Multis).</li>
+                        <li><strong class="text-white">Year Joined Team:</strong> <span class="text-green-400 font-semibold">Green</span> = Exact year, <span class="text-yellow-400 font-semibold">Yellow</span> = Within 1 year. <strong class="text-[#FFCD00]">↑</strong> means joined more recently; <strong class="text-[#FFCD00]">↓</strong> means joined earlier.</li>
+                        <li><strong class="text-white">Relationship Status:</strong> Single, Teamcest, Dating, Engaged, or Married. <span class="text-green-400 font-semibold">Green</span> = Exact match, <span class="text-yellow-400 font-semibold">Yellow</span> = Both in a relationship (Teamcest / Dating / Engaged / Married), <span class="text-zinc-400 font-semibold">Gray</span> = Single vs. in a relationship.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <button onclick="closeModal('help-modal')" class="mt-5 w-full py-2.5 rounded-xl bg-[#FFCD00] hover:bg-[#e6b800] text-black font-bold text-sm transition">
+                Got It, Let's Run!
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: STATISTICS & GUESS DISTRIBUTION GRAPH                        -->
+    <!-- ===================================================================== -->
+    <div id="stats-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#18181B] border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+                <div>
+                    <h2 class="text-lg font-black text-white">HUSKY <span class="text-[#FFCD00]">STATISTICS</span></h2>
+                    <p id="stats-account-subtitle" class="text-[11px] text-zinc-400">Guest Session (Sign in to sync across devices)</p>
+                </div>
+                <button onclick="closeModal('stats-modal')" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white">✕</button>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 text-center mb-5">
+                <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800">
+                    <div id="stat-played" class="text-2xl font-black text-white">0</div>
+                    <div class="text-[11px] text-zinc-400">Played</div>
+                </div>
+                <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800">
+                    <div id="stat-winpct" class="text-2xl font-black text-[#FFCD00]">0%</div>
+                    <div class="text-[11px] text-zinc-400">Win %</div>
+                </div>
+                <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800">
+                    <div id="stat-streak" class="text-2xl font-black text-white">0</div>
+                    <div class="text-[11px] text-zinc-400">Streak</div>
+                </div>
+                <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800">
+                    <div id="stat-maxstreak" class="text-2xl font-black text-white">0</div>
+                    <div class="text-[11px] text-zinc-400">Max Streak</div>
+                </div>
+            </div>
+
+            <!-- Guess Distribution Bar Graph -->
+            <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-4 mb-5">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-[#FFCD00] mb-3">Guess Distribution</div>
+                <div id="guess-distribution-chart" class="space-y-2">
+                    <!-- Rendered dynamically via JS -->
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="shareResults()" class="flex-1 py-2.5 rounded-xl bg-[#FFCD00] hover:bg-[#e6b800] text-black font-bold text-sm transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+                    </svg>
+                    Share Result Grid
+                </button>
+                <button onclick="closeModal('stats-modal')" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-sm transition">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: USER ACCOUNTS (SIGN IN / REGISTER / PROFILE)                 -->
+    <!-- ===================================================================== -->
+    <div id="account-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#18181B] border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+                <h2 class="text-lg font-black text-white">HUSKY <span class="text-[#FFCD00]">ACCOUNT</span></h2>
+                <button onclick="closeModal('account-modal')" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white">✕</button>
+            </div>
+
+            <!-- Logged-Out View (Login / Register Tabs) -->
+            <div id="account-auth-view">
+                <div class="grid grid-cols-2 gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800 mb-4">
+                    <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="py-2 rounded-lg text-xs font-bold bg-[#FFCD00] text-black transition">
+                        Sign In
+                    </button>
+                    <button type="button" id="tab-register" onclick="switchAuthTab('register')" class="py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">
+                        Create Account
+                    </button>
+                </div>
+
+                <!-- Login Form -->
+                <form id="login-form" onsubmit="handleLogin(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">Email or Username</label>
+                        <input type="text" id="login-identifier" required placeholder="husky@mtu.edu or username" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-[#FFCD00] text-sm text-white outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">Password</label>
+                        <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-[#FFCD00] text-sm text-white outline-none" />
+                    </div>
+                    <button type="submit" id="btn-login-submit" class="w-full py-2.5 rounded-xl bg-[#FFCD00] hover:bg-[#e6b800] disabled:opacity-50 text-black font-bold text-sm transition mt-2">
+                        Sign In
+                    </button>
+                </form>
+
+                <!-- Register Form -->
+                <form id="register-form" onsubmit="handleRegister(event)" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">Email Address <span class="text-[#FFCD00]">*</span></label>
+                        <input type="email" id="reg-email" required placeholder="you@mtu.edu" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-[#FFCD00] text-sm text-white outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">Username <span class="text-[#FFCD00]">*</span></label>
+                        <input type="text" id="reg-username" required minlength="3" maxlength="20" placeholder="BlizzardT_Husky" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-[#FFCD00] text-sm text-white outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">Password <span class="text-[#FFCD00]">*</span></label>
+                        <input type="password" id="reg-password" required minlength="6" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-[#FFCD00] text-sm text-white outline-none" />
+                    </div>
+                    <p class="text-[11px] text-zinc-400">Your current guest stats & today's progress will automatically sync to your new Firebase account.</p>
+                    <button type="submit" id="btn-register-submit" class="w-full py-2.5 rounded-xl bg-[#FFCD00] hover:bg-[#e6b800] disabled:opacity-50 text-black font-bold text-sm transition mt-2">
+                        Create Account
+                    </button>
+                </form>
+            </div>
+
+            <!-- Logged-In Profile View -->
+            <div id="account-profile-view" class="hidden space-y-4">
+                <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-full bg-[#FFCD00] text-black font-black text-lg flex items-center justify-center shrink-0" id="profile-avatar">
+                        H
+                    </div>
+                    <div class="min-w-0">
+                        <div id="profile-username" class="text-base font-black text-white truncate">Username</div>
+                        <div id="profile-email" class="text-xs text-zinc-400 truncate">email@mtu.edu</div>
+                    </div>
+                </div>
+
+                <div class="text-xs text-zinc-400 bg-zinc-900/60 border border-zinc-800/80 rounded-xl p-3">
+                    Cloud Sync Active: Your stats, guess distribution graph, and daily puzzle lock sync automatically across devices.
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" onclick="handleLogout()" class="flex-1 py-2.5 rounded-xl bg-red-600/90 hover:bg-red-600 text-white font-bold text-sm transition">
+                        Sign Out
+                    </button>
+                    <button type="button" onclick="closeModal('account-modal')" class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-sm transition">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC + FIREBASE AUTH & FIRESTORE              -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+        import {
+            getAuth,
+            createUserWithEmailAndPassword,
+            signInWithEmailAndPassword,
+            signOut,
+            onAuthStateChanged,
+            updateProfile
+        } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc
+        } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDY3GhTZeq_1INQf63Eki2qdSuYvBNsLIo",
+            authDomain: "munglemtu.firebaseapp.com",
+            projectId: "munglemtu",
+            storageBucket: "munglemtu.firebasestorage.app",
+            messagingSenderId: "104234068533",
+            appId: "1:104234068533:web:9c83614bd0eaf524c0df7c"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        /**
+         * CUSTOM MICHIGAN TECH XC & TRACK & FIELD ROSTER
+         * Imported 65-athlete roster from Huskle Team.xlsx
+         */
+        const DEFAULT_ROSTER = [
+            { id: 4, name: "Abagail Baumann", gender: "Female", hometown: "Poplar Grove, Illinois", lat: 42.3653, lng: -88.8226, xcPrSeconds: 1275.1, xcDist: "6K", eventGroup: "5k", yearJoined: 2026, relationship: "Dating" },
+            { id: 10, name: "Adeline Gobble", gender: "Female", hometown: "Lincolnshire, Illinois", lat: 42.1900, lng: -87.9084, xcPrSeconds: 1416.3, xcDist: "6K", eventGroup: "800", yearJoined: 2024, relationship: "Teamcest" },
+            { id: 31, name: "Adrian Clarke", gender: "Male", hometown: "Plymouth, Michigan", lat: 42.3714, lng: -83.4702, xcPrSeconds: 1693.1, xcDist: "8K", eventGroup: "800", yearJoined: 2026, relationship: "Dating" },
+            { id: 51, name: "Aiden Shulfer", gender: "Male", hometown: "Crystal Lake, Illinois", lat: 42.2411, lng: -88.3162, xcPrSeconds: 1626.1, xcDist: "8K", eventGroup: "Steeple", yearJoined: 2024, relationship: "Single" },
+            { id: 25, name: "Alena Tiernan", gender: "Female", hometown: "Commerce, Michigan", lat: 42.5914, lng: -83.4855, xcPrSeconds: 1419.3, xcDist: "6K", eventGroup: "1500", yearJoined: 2025, relationship: "Teamcest" },
+            { id: 15, name: "Alex Li", gender: "Female", hometown: "Springfield, Missouri", lat: 37.2090, lng: -93.2923, xcPrSeconds: 1368.6, xcDist: "6K", eventGroup: "5k", yearJoined: 2024, relationship: "Teamcest" },
+            { id: 24, name: "Alisa Teige", gender: "Female", hometown: "Moscow, Russia", lat: 55.7558, lng: 37.6173, xcPrSeconds: 1383.8, xcDist: "6K", eventGroup: "10k", yearJoined: 2023, relationship: "Teamcest" },
+            { id: 8, name: "Amyla Eberhart", gender: "Female", hometown: "South Lyon, Michigan", lat: 42.4606, lng: -83.6516, xcPrSeconds: 1413.8, xcDist: "6K", eventGroup: "5k", yearJoined: 2023, relationship: "Teamcest" },
+            { id: 52, name: "Austin Smelker", gender: "Male", hometown: "DeWitt, Michigan", lat: 42.8423, lng: -84.5691, xcPrSeconds: 1549.5, xcDist: "8K", eventGroup: "5k", yearJoined: 2022, relationship: "Teamcest" },
+            { id: 19, name: "Bella Reimers", gender: "Female", hometown: "Traverse City, Michigan", lat: 44.7631, lng: -85.6206, xcPrSeconds: 1480.3, xcDist: "6K", eventGroup: "5k", yearJoined: 2025, relationship: "Dating" },
+            { id: 34, name: "Brady Hager", gender: "Male", hometown: "Omro, Wisconsin", lat: 44.0405, lng: -88.7434, xcPrSeconds: 1573.6, xcDist: "8K", eventGroup: "800", yearJoined: 2023, relationship: "Engaged" },
+            { id: 38, name: "Brady Ketzenberger", gender: "Male", hometown: "Marquette, Michigan", lat: 46.5436, lng: -87.3954, xcPrSeconds: 1478.8, xcDist: "8K", eventGroup: "10k", yearJoined: 2023, relationship: "Teamcest" },
+            { id: 2, name: "Brandon Latta", gender: "Male", hometown: "Northville, Michigan", lat: 42.4311, lng: -83.4833, xcPrSeconds: 1607.7, xcDist: "8K", eventGroup: "800", yearJoined: 2023, relationship: "Single" },
+            { id: 46, name: "Brayden Mullins", gender: "Male", hometown: "Milford, Michigan", lat: 42.5939, lng: -83.5994, xcPrSeconds: 1662.2, xcDist: "8K", eventGroup: "Steeple", yearJoined: 2025, relationship: "Single" },
+            { id: 53, name: "Brayden Sobecki", gender: "Male", hometown: "La Porte, Indiana", lat: 41.6106, lng: -86.7225, xcPrSeconds: 1556.8, xcDist: "8K", eventGroup: "10k", yearJoined: 2024, relationship: "Teamcest" },
+            { id: 5, name: "Bridget Burns", gender: "Female", hometown: "Spokane, Washington", lat: 47.6588, lng: -117.4260, xcPrSeconds: 1370.9, xcDist: "6K", eventGroup: "Distance", yearJoined: 2023, relationship: "Single" },
+            { id: 55, name: "Broderick Stewart", gender: "Male", hometown: "East Bethel, Minnesota", lat: 45.3239, lng: -93.2030, xcPrSeconds: 1748.9, xcDist: "8K", eventGroup: "800", yearJoined: 2023, relationship: "Dating" },
+            { id: 16, name: "Brooke Marquardt", gender: "Female", hometown: "Savage, Minnesota", lat: 44.7791, lng: -93.3363, xcPrSeconds: 1372.2, xcDist: "6K", eventGroup: "1500", yearJoined: 2025, relationship: "Teamcest" },
+            { id: 37, name: "Caden Karcher", gender: "Male", hometown: "Rockford, Michigan", lat: 43.1200, lng: -85.5600, xcPrSeconds: 1608.4, xcDist: "8K", eventGroup: "800", yearJoined: 2025, relationship: "Teamcest" },
+            { id: 60, name: "Claire Endres", gender: "Female", hometown: "Saline, Michigan", lat: 42.1667, lng: -83.7816, xcPrSeconds: 1342.2, xcDist: "6K", eventGroup: "Steeple", yearJoined: 2022, relationship: "Teamcest" },
+            { id: 33, name: "Clay Elmore", gender: "Male", hometown: "Madison, Wisconsin", lat: 43.0731, lng: -89.4012, xcPrSeconds: 1624.0, xcDist: "8K", eventGroup: "Distance", yearJoined: 2026, relationship: "Single" },
+            { id: 39, name: "Colman Lenci", gender: "Male", hometown: "Wauwatosa, Wisconsin", lat: 43.0495, lng: -88.0076, xcPrSeconds: 1480.7, xcDist: "8K", eventGroup: "5k", yearJoined: 2023, relationship: "Single" },
+            { id: 54, name: "Connor Stefanovsky", gender: "Male", hometown: "Caro, Michigan", lat: 43.4911, lng: -83.3969, xcPrSeconds: 1551.6, xcDist: "8K", eventGroup: "1500", yearJoined: 2023, relationship: "Single" },
+            { id: 32, name: "David DiGiallonardo", gender: "Male", hometown: "Polson, Montana", lat: 47.6936, lng: -114.1632, xcPrSeconds: 1523.3, xcDist: "8K", eventGroup: "1500", yearJoined: 2026, relationship: "Dating" },
+            { id: 28, name: "Derin Apul", gender: "Male", hometown: "Sylvania, Ohio", lat: 41.7189, lng: -83.7130, xcPrSeconds: 1565.9, xcDist: "8K", eventGroup: "5k", yearJoined: 2024, relationship: "Single" },
+            { id: 42, name: "Dominic Lowrie", gender: "Male", hometown: "Battle Creek, Michigan", lat: 42.3212, lng: -85.1797, xcPrSeconds: 1641.6, xcDist: "8K", eventGroup: "5k", yearJoined: 2025, relationship: "Single" },
+            { id: 43, name: "Dylan Lydic", gender: "Male", hometown: "Haslett, Michigan", lat: 42.7467, lng: -84.4014, xcPrSeconds: 1501.6, xcDist: "8K", eventGroup: "10k", yearJoined: 2025, relationship: "Dating" },
+            { id: 3, name: "Eddie Snider", gender: "Male", hometown: "St. Paul, Minnesota", lat: 44.9537, lng: -93.0900, xcPrSeconds: 1521.1, xcDist: "8K", eventGroup: "Distance", yearJoined: 2025, relationship: "Single" },
+            { id: 14, name: "Erica Kazin", gender: "Female", hometown: "Maple Plain, Minnesota", lat: 45.0072, lng: -93.6552, xcPrSeconds: 1410.8, xcDist: "6K", eventGroup: "Distance", yearJoined: 2024, relationship: "Single" },
+            { id: 35, name: "Ethan Hoff", gender: "Male", hometown: "New Lenox, Illinois", lat: 41.5120, lng: -87.9656, xcPrSeconds: 1654.6, xcDist: "8K", eventGroup: "Steeple", yearJoined: 2023, relationship: "Engaged" },
+            { id: 29, name: "Evan Balko", gender: "Male", hometown: "Marquette, Michigan", lat: 46.5436, lng: -87.3954, xcPrSeconds: 1583.1, xcDist: "8K", eventGroup: "1500", yearJoined: 2025, relationship: "Teamcest" },
+            { id: 56, name: "Finnian Stringer", gender: "Male", hometown: "Madison, Wisconsin", lat: 43.0731, lng: -89.4012, xcPrSeconds: null, xcDist: "8K", eventGroup: "Steeple", yearJoined: 2024, relationship: "Single" },
+            { id: 49, name: "Gavin Roberts", gender: "Male", hometown: "St. Paul, Minnesota", lat: 44.9537, lng: -93.0900, xcPrSeconds: 1629.0, xcDist: "8K", eventGroup: "10k", yearJoined: 2023, relationship: "Teamcest" },
+            { id: 9, name: "Grace Folkema", gender: "Female", hometown: "Fremont, Michigan", lat: 43.4675, lng: -85.9417, xcPrSeconds: 1433.0, xcDist: "6K", eventGroup: "800", yearJoined: 2024, relationship: "Dating" },
+            { id: 21, name: "Grace Riddle", gender: "Female", hometown: "Midland, Michigan", lat: 43.6156, lng: -84.2472, xcPrSeconds: 1403.5, xcDist: "6K", eventGroup: "10k", yearJoined: 2024, relationship: "Teamcest" },
+            { id: 13, name: "Greta Hansen", gender: "Female", hometown: "Oakdale, Minnesota", lat: 44.9630, lng: -92.9649, xcPrSeconds: 1405.1, xcDist: "6K", eventGroup: "Distance", yearJoined: 2023, relationship: "Teamcest" },
+            { id: 27, name: "Hailee Zimpel", gender: "Female", hometown: "Zimmerman, Minnesota", lat: 45.4433, lng: -93.5902, xcPrSeconds: 1323.2, xcDist: "6K", eventGroup: "1500", yearJoined: 2023, relationship: "Teamcest" },
+            { id: 7, name: "Hannah Dupuis", gender: "Female", hometown: "Caledonia, Michigan", lat: 42.7892, lng: -85.5167, xcPrSeconds: 1291.4, xcDist: "6K", eventGroup: "5k", yearJoined: 2025, relationship: "Teamcest" },
+            { id: 41, name: "Ignatius Lipani", gender: "Male", hometown: "Arlington Heights, Illinois", lat: 42.0884, lng: -87.9806, xcPrSeconds: 1623.2, xcDist: "8K", eventGroup: "10k", yearJoined: 2026, relationship: "Single" },
+            { id: 40, name: "Jackson Lillywhite", gender: "Male", hometown: "Burton, Michigan", lat: 42.9995, lng: -83.6163, xcPrSeconds: 1534.4, xcDist: "8K", eventGroup: "1500", yearJoined: 2025, relationship: "Dating" },
+            { id: 17, name: "Julia Moxey", gender: "Female", hometown: "Grand Rapids, Michigan", lat: 42.9634, lng: -85.6681, xcPrSeconds: 1533.7, xcDist: "6K", eventGroup: "800", yearJoined: 2025, relationship: "Single" },
+            { id: 64, name: "Kalvin Kytta", gender: "Male", hometown: "Chassell, Michigan", lat: 47.0227, lng: -88.5265, xcPrSeconds: 1555.7, xcDist: "8K", eventGroup: "Steeple", yearJoined: 2025, relationship: "Dating" },
+            { id: 47, name: "Landon Pestrue", gender: "Male", hometown: "St. Louis, Michigan", lat: 43.4092, lng: -84.6067, xcPrSeconds: 1545.3, xcDist: "8K", eventGroup: "1500", yearJoined: 2025, relationship: "Single" },
+            { id: 59, name: "Liam Walters", gender: "Male", hometown: "Grand Rapids, Michigan", lat: 42.9634, lng: -85.6681, xcPrSeconds: 1656.5, xcDist: "8K", eventGroup: "800", yearJoined: 2024, relationship: "Single" },
+            { id: 6, name: "Lidia Clancy", gender: "Female", hometown: "Macomb, Michigan", lat: 42.6659, lng: -82.9149, xcPrSeconds: 1450.7, xcDist: "6K", eventGroup: "800", yearJoined: 2026, relationship: "Dating" },
+            { id: 11, name: "Linnea Gray", gender: "Female", hometown: "Eagle River, Alaska", lat: 61.3214, lng: -149.5678, xcPrSeconds: 1465.1, xcDist: "6K", eventGroup: "5k", yearJoined: 2024, relationship: "Single" },
+            { id: 50, name: "Lucas Seng", gender: "Male", hometown: "Brighton, Michigan", lat: 42.5295, lng: -83.7802, xcPrSeconds: 1513.9, xcDist: "8K", eventGroup: "1500", yearJoined: 2022, relationship: "Single" },
+            { id: 26, name: "Lucy VanHaerents", gender: "Female", hometown: "Royal Oak, Michigan", lat: 42.4895, lng: -83.1446, xcPrSeconds: null, xcDist: "6K", eventGroup: "5k", yearJoined: 2026, relationship: "Single" },
+            { id: 44, name: "Luke Morrison", gender: "Male", hometown: "St. Joseph, Michigan", lat: 42.1098, lng: -86.4800, xcPrSeconds: 1624.3, xcDist: "8K", eventGroup: "1500", yearJoined: 2023, relationship: "Teamcest" },
+            { id: 48, name: "Luke Pravecek", gender: "Male", hometown: "Park Ridge, Illinois", lat: 42.0111, lng: -87.8406, xcPrSeconds: 1552.0, xcDist: "8K", eventGroup: "5k", yearJoined: 2023, relationship: "Teamcest" },
+            { id: 30, name: "Matthew Carbajo", gender: "Male", hometown: "Grosse Ile, Michigan", lat: 42.1292, lng: -83.1449, xcPrSeconds: 1670.6, xcDist: "8K", eventGroup: "5k", yearJoined: 2026, relationship: "Single" },
+            { id: 58, name: "Matthew Verellen", gender: "Male", hometown: "White Lake, Michigan", lat: 42.6581, lng: -83.5022, xcPrSeconds: 1567.6, xcDist: "8K", eventGroup: "10k", yearJoined: 2025, relationship: "Teamcest" },
+            { id: 45, name: "Matthias Morse", gender: "Male", hometown: "New Era, Michigan", lat: 43.5586, lng: -86.3456, xcPrSeconds: 1529.4, xcDist: "8K", eventGroup: "1500", yearJoined: 2025, relationship: "Teamcest" },
+            { id: 62, name: "Michael Dennis", gender: "Male", hometown: "Saint Johns, Michigan", lat: 43.0014, lng: -84.5594, xcPrSeconds: 1454.0, xcDist: "8K", eventGroup: "10k", yearJoined: 2024, relationship: "Teamcest" },
+            { id: 57, name: "Nik Thomas", gender: "Male", hometown: "Hancock, Michigan", lat: 47.1269, lng: -88.5809, xcPrSeconds: 1572.8, xcDist: "8K", eventGroup: "1500", yearJoined: 2022, relationship: "Dating" },
+            { id: 12, name: "Olive Halvorson", gender: "Female", hometown: "River Falls, Wisconsin", lat: 44.8614, lng: -92.6238, xcPrSeconds: 1306.6, xcDist: "6K", eventGroup: "5k", yearJoined: 2026, relationship: "Teamcest" },
+            { id: 1, name: "Raymond Herek", gender: "Male", hometown: "Williamston, Michigan", lat: 42.6889, lng: -84.2830, xcPrSeconds: 1652.9, xcDist: "8K", eventGroup: "800/1500", yearJoined: 2026, relationship: "Single" },
+            { id: 23, name: "Rebekah Stachura", gender: "Female", hometown: "Otsego, Michigan", lat: 42.4606, lng: -85.6964, xcPrSeconds: 1395.5, xcDist: "6K", eventGroup: "5k", yearJoined: 2026, relationship: "Dating" },
+            { id: 61, name: "Reilly Lovercheck", gender: "Female", hometown: "Pendleton, Oregon", lat: 45.6721, lng: -118.7886, xcPrSeconds: null, xcDist: "6K", eventGroup: "800", yearJoined: 2022, relationship: "Dating" },
+            { id: 36, name: "Rorik Holmquist", gender: "Male", hometown: "Marquette, Michigan", lat: 46.5436, lng: -87.3954, xcPrSeconds: 1580.0, xcDist: "8K", eventGroup: "5k", yearJoined: 2026, relationship: "Single" },
+            { id: 22, name: "Sam Shaver", gender: "Female", hometown: "Grand Blanc, Michigan", lat: 42.9275, lng: -83.6299, xcPrSeconds: 1413.5, xcDist: "6K", eventGroup: "1500", yearJoined: 2024, relationship: "Teamcest" },
+            { id: 63, name: "Sawyer Fowler", gender: "Male", hometown: "Grand Rapids, Michigan", lat: 42.9634, lng: -85.6681, xcPrSeconds: 1519.5, xcDist: "8K", eventGroup: "10k", yearJoined: 2022, relationship: "Dating" },
+            { id: 20, name: "Sophia Rhein", gender: "Female", hometown: "Traverse City, Michigan", lat: 44.7631, lng: -85.6206, xcPrSeconds: 1279.0, xcDist: "6K", eventGroup: "10k", yearJoined: 2023, relationship: "Teamcest" },
+            { id: 18, name: "Tessa Rautiola", gender: "Female", hometown: "Houghton, Michigan", lat: 47.1211, lng: -88.5694, xcPrSeconds: 1499.3, xcDist: "6K", eventGroup: "5k", yearJoined: 2026, relationship: "Single" },
+            { id: 65, name: "Zeb Swager", gender: "Male", hometown: "Chelsea, Michigan", lat: 42.3181, lng: -84.0205, xcPrSeconds: 1454.2, xcDist: "8K", eventGroup: "Steeple", yearJoined: 2023, relationship: "Teamcest" }
+        ];
+
+        // Related Track Event Groups mapping for "Yellow" close match
+        const RELATED_EVENT_GROUPS = {
+            "800/1500": ["800", "1500", "1500/5k", "400/800", "Steeple", "Distance", "Mid-Distance", "Ski"],
+            "800": ["800/1500", "400/800", "1500", "400", "Mid-Distance", "Sprints"],
+            "1500": ["800/1500", "1500/5k", "800", "5k", "Steeple", "Mid-Distance", "Distance"],
+            "1500/5k": ["1500", "5k", "10k", "5k/10k", "800/1500", "Steeple", "Distance", "Mid-Distance"],
+            "5k": ["1500/5k", "10k", "5k/10k", "1500", "Steeple", "Distance"],
+            "10k": ["5k", "5k/10k", "1500/5k", "Steeple", "Distance"],
+            "5k/10k": ["5k", "10k", "1500/5k", "Steeple", "Distance", "Ski"],
+            "Steeple": ["1500", "1500/5k", "5k", "10k", "5k/10k", "800/1500", "Distance"],
+            "400": ["400/800", "800", "Sprints"],
+            "400/800": ["400", "800", "800/1500", "Sprints", "Mid-Distance"],
+            "Ski": ["5k/10k", "1500/5k", "800/1500", "Distance", "Mid-Distance"],
+            "Distance": ["10k", "5k/10k", "5k", "1500/5k", "1500", "Steeple", "Mid-Distance", "Ski"],
+            "Mid-Distance": ["800", "800/1500", "1500", "400/800", "Distance"],
+            "Sprints": ["400", "400/800", "800"]
+        };
+
+        // Strictly enforced 5 Relationship Status options
+        const RELATIONSHIP_OPTIONS = ["Single", "Teamcest", "Engaged", "Married", "Dating"];
+        const IN_RELATIONSHIP_GROUP = ["Teamcest", "Engaged", "Married", "Dating"];
+
+        function normalizeRelationshipStatus(status) {
+            if (!status) return "Single";
+            const match = RELATIONSHIP_OPTIONS.find(opt => opt.toLowerCase() === String(status).trim().toLowerCase());
+            if (match) return match;
+            if (String(status).toLowerCase() === "taken") return "Dating";
+            return "Single";
+        }
+
+        // Application State
+        const MAX_GUESSES = 8;
+        const NO_REPEAT_WINDOW = 30;
+        let roster = [];
+        let distanceUnit = "MI"; // "MI" | "KM"
+        let selectedGenderFilter = "All"; // "All" | "Female" | "Male"
+        let targetAthlete = null;
+        let activeDayKey = "";
+        let guesses = [];
+        let isGameOver = false;
+        let isWon = false;
+        let countdownInterval = null;
+        let currentUser = null; // { uid, email, username } or null for guest
+
+        function createDefaultStats() {
+            return {
+                played: 0,
+                won: 0,
+                currentStreak: 0,
+                maxStreak: 0,
+                guessDistribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0 }
+            };
+        }
+
+        let stats = createDefaultStats();
+
+        // =====================================================================
+        // FIREBASE AUTHENTICATION & FIRESTORE CLOUD SYNC
+        // =====================================================================
+        function updateAccountUI() {
+            const btnLabel = document.getElementById("account-btn-label");
+            const statsSubtitle = document.getElementById("stats-account-subtitle");
+            const authView = document.getElementById("account-auth-view");
+            const profileView = document.getElementById("account-profile-view");
+
+            if (currentUser) {
+                btnLabel.textContent = currentUser.username;
+                statsSubtitle.textContent = `Signed in as ${currentUser.username} (${currentUser.email})`;
+                authView.classList.add("hidden");
+                profileView.classList.remove("hidden");
+                document.getElementById("profile-username").textContent = currentUser.username;
+                document.getElementById("profile-email").textContent = currentUser.email;
+                document.getElementById("profile-avatar").textContent = currentUser.username.charAt(0).toUpperCase();
+            } else {
+                btnLabel.textContent = "Sign In";
+                statsSubtitle.textContent = "Guest Session (Sign in to sync across devices)";
+                authView.classList.remove("hidden");
+                profileView.classList.add("hidden");
+            }
+        }
+
+        function openAccountModal() {
+            updateAccountUI();
+            openModal("account-modal");
+        }
+
+        function switchAuthTab(tab) {
+            const loginTab = document.getElementById("tab-login");
+            const regTab = document.getElementById("tab-register");
+            const loginForm = document.getElementById("login-form");
+            const regForm = document.getElementById("register-form");
+
+            if (tab === "login") {
+                loginTab.className = "py-2 rounded-lg text-xs font-bold bg-[#FFCD00] text-black transition";
+                regTab.className = "py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition";
+                loginForm.classList.remove("hidden");
+                regForm.classList.add("hidden");
+            } else {
+                regTab.className = "py-2 rounded-lg text-xs font-bold bg-[#FFCD00] text-black transition";
+                loginTab.className = "py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition";
+                regForm.classList.remove("hidden");
+                loginForm.classList.add("hidden");
+            }
+        }
+
+        async function handleRegister(event) {
+            event.preventDefault();
+            const email = document.getElementById("reg-email").value.trim().toLowerCase();
+            const username = document.getElementById("reg-username").value.trim();
+            const password = document.getElementById("reg-password").value;
+            const submitBtn = document.getElementById("btn-register-submit");
+
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                showToast("Please enter a valid email address.", "error");
+                return;
+            }
+            if (username.length < 3) {
+                showToast("Username must be at least 3 characters.", "error");
+                return;
+            }
+            if (password.length < 6) {
+                showToast("Password must be at least 6 characters.", "error");
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Creating Account...";
+
+            try {
+                // Check if username is already taken in Firestore
+                const usernameRef = doc(db, "usernames", username.toLowerCase());
+                const usernameSnap = await getDoc(usernameRef);
+                if (usernameSnap.exists()) {
+                    showToast("That username is already taken.", "error");
+                    return;
+                }
+
+                // Snapshot guest progress so it transfers into the new account
+                const guestStats = JSON.parse(JSON.stringify(stats));
+                const guestGuesses = [...guesses];
+                const guestGameOver = isGameOver;
+                const guestWon = isWon;
+
+                // Create Firebase Auth user
+                const cred = await createUserWithEmailAndPassword(auth, email, password);
+                await updateProfile(cred.user, { displayName: username });
+
+                currentUser = {
+                    uid: cred.user.uid,
+                    email: cred.user.email,
+                    username
+                };
+
+                stats = guestStats;
+                guesses = guestGuesses;
+                isGameOver = guestGameOver;
+                isWon = guestWon;
+
+                // Reserve username and save user profile/stats to Firestore
+                await setDoc(usernameRef, {
+                    uid: cred.user.uid,
+                    email: cred.user.email
+                });
+
+                await syncToCloud();
+                updateAccountUI();
+                updateStatsUI();
+                updateUIState();
+                closeModal("account-modal");
+                document.getElementById("register-form").reset();
+                showToast(`Welcome to MTU Mungle, ${username}!`, "success");
+            } catch (err) {
+                console.error("Registration error:", err);
+                if (err.code === "auth/email-already-in-use") {
+                    showToast("An account with that email already exists.", "error");
+                } else if (err.code === "auth/weak-password") {
+                    showToast("Password should be at least 6 characters.", "error");
+                } else {
+                    showToast(err.message || "Could not create account.", "error");
+                }
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Create Account";
+            }
+        }
+
+        async function handleLogin(event) {
+            event.preventDefault();
+            let identifier = document.getElementById("login-identifier").value.trim().toLowerCase();
+            const password = document.getElementById("login-password").value;
+            const submitBtn = document.getElementById("btn-login-submit");
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Signing In...";
+
+            try {
+                // If user typed a username instead of an email, look up their email in Firestore
+                if (!identifier.includes("@")) {
+                    const usernameSnap = await getDoc(doc(db, "usernames", identifier));
+                    if (!usernameSnap.exists()) {
+                        showToast("No account found with that username.", "error");
+                        return;
+                    }
+                    identifier = usernameSnap.data().email;
+                }
+
+                await signInWithEmailAndPassword(auth, identifier, password);
+                closeModal("account-modal");
+                document.getElementById("login-form").reset();
+                showToast("Signed in!", "success");
+            } catch (err) {
+                console.error("Login error:", err);
+                showToast("Invalid email/username or password.", "error");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Sign In";
+            }
+        }
+
+        async function handleLogout() {
+            try {
+                await signOut(auth);
+                closeModal("account-modal");
+                showToast("Signed out. Switched to guest session.", "info");
+            } catch (err) {
+                showToast("Error signing out.", "error");
+            }
+        }
+
+        async function loadCloudUserData(uid) {
+            try {
+                const userSnap = await getDoc(doc(db, "users", uid));
+                if (!userSnap.exists()) {
+                    // First time signing in without a user doc yet
+                    await syncToCloud();
+                    return;
+                }
+
+                const data = userSnap.data();
+                if (data.username && currentUser) {
+                    currentUser.username = data.username;
+                }
+
+                if (data.stats) {
+                    const defaults = createDefaultStats();
+                    stats = {
+                        ...defaults,
+                        ...data.stats,
+                        guessDistribution: { ...defaults.guessDistribution, ...(data.stats.guessDistribution || {}) }
+                    };
+                    updateStatsUI();
+                }
+
+                const daily = data.dailyProgress;
+                if (daily && daily.date === getTodayKey() && daily.targetId === targetAthlete.id) {
+                    guesses = (daily.guessIds || [])
+                        .map(id => roster.find(a => a.id === id))
+                        .filter(Boolean);
+                    isGameOver = Boolean(daily.isGameOver);
+                    isWon = Boolean(daily.isWon);
+                } else {
+                    guesses = [];
+                    isGameOver = false;
+                    isWon = false;
+                }
+
+                renderAllGuesses(false);
+                updateUIState();
+                updateAccountUI();
+            } catch (err) {
+                console.error("Failed to load cloud data:", err);
+                showToast("Loaded local session (check Firestore rules if offline).", "info");
+            }
+        }
+
+        async function syncToCloud() {
+            if (!currentUser || !currentUser.uid) return;
+            try {
+                await setDoc(doc(db, "users", currentUser.uid), {
+                    username: currentUser.username,
+                    email: currentUser.email,
+                    stats,
+                    dailyProgress: {
+                        date: getTodayKey(),
+                        targetId: targetAthlete.id,
+                        guessIds: guesses.map(g => g.id),
+                        isGameOver,
+                        isWon
+                    },
+                    updatedAt: new Date().toISOString()
+                }, { merge: true });
+            } catch (err) {
+                console.error("Failed to sync to Firestore:", err);
+            }
+        }
+
+        // =====================================================================
+        // ROSTER & LOCAL GUEST STORAGE FALLBACKS
+        // =====================================================================
+        function loadRoster() {
+            roster = DEFAULT_ROSTER.map(item => ({
+                ...item,
+                relationship: normalizeRelationshipStatus(item.relationship)
+            })).sort((a, b) => a.name.localeCompare(b.name));
+        }
+
+        function loadGuestStats() {
+            stats = createDefaultStats();
+            try {
+                const saved = localStorage.getItem("mtu_mungle_stats_guest_v1") || localStorage.getItem("mtu_mungle_stats_v1");
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    stats = {
+                        ...stats,
+                        ...parsed,
+                        guessDistribution: { ...stats.guessDistribution, ...(parsed.guessDistribution || {}) }
+                    };
+                }
+            } catch (e) {
+                console.error("Failed to load guest stats:", e);
+            }
+            updateStatsUI();
+        }
+
+        function saveStats() {
+            if (currentUser) {
+                syncToCloud();
+            } else {
+                try {
+                    localStorage.setItem("mtu_mungle_stats_guest_v1", JSON.stringify(stats));
+                } catch (e) {
+                    console.error("Failed to save guest stats:", e);
+                }
+            }
+            updateStatsUI();
+        }
+
+        // =====================================================================
+        // DETERMINISTIC DAILY CYCLE (NO REPEATS FOR AT LEAST 30 DAYS)
+        // =====================================================================
+        function getTodayKey() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function getLocalDayNumber() {
+            const now = new Date();
+            const localMidnightMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            return Math.floor(localMidnightMs / 86400000);
+        }
+
+        function createSeededRng(seed) {
+            let a = (seed + 0x9E3779B9) >>> 0;
+            return function () {
+                let t = (a += 0x6D2B79F5);
+                t = Math.imul(t ^ (t >>> 15), t | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function getCyclePermutation(cycleIndex, length, prevCycleTailSet = null) {
+            const rng = createSeededRng(cycleIndex * 2654435761 + 1013904223);
+            const indices = Array.from({ length }, (_, i) => i);
+
+            for (let i = length - 1; i > 0; i--) {
